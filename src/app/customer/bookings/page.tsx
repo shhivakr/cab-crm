@@ -26,10 +26,11 @@ import {
   ArrowRight,
   Plus,
   Search,
-  Filter,
   FileText,
   User,
   ShieldCheck,
+  CalendarCheck,
+  ChevronRight,
 } from "lucide-react";
 import { BookingStatus } from "@/data/mockData";
 
@@ -37,7 +38,7 @@ export default function CustomerBookingsPage() {
   const { currentCustomerId, getCustomer, bookings } = useOperations();
   const customer = getCustomer(currentCustomerId);
 
-  const [activeTab, setActiveTab] = useState<"ALL" | "ACTIVE" | "COMPLETED" | "CANCELLED">("ALL");
+  const [activeTab, setActiveTab] = useState<"ALL" | "UPCOMING" | "COMPLETED" | "CANCELLED">("ALL");
   const [searchQuery, setSearchQuery] = useState("");
 
   // Filter bookings for this customer
@@ -48,10 +49,10 @@ export default function CustomerBookingsPage() {
     return matchesId || matchesPhone || matchesName;
   });
 
-  // Filter by tab
+  // Filter by tab & search
   const filteredBookings = customerBookings.filter((b) => {
     // Tab filter
-    if (activeTab === "ACTIVE") {
+    if (activeTab === "UPCOMING") {
       if (b.status === "COMPLETED" || b.status === "CANCELLED") return false;
     } else if (activeTab === "COMPLETED") {
       if (b.status !== "COMPLETED") return false;
@@ -66,20 +67,26 @@ export default function CustomerBookingsPage() {
       const matchPickup = b.pickupLocation.toLowerCase().includes(q);
       const matchDrop = b.dropLocation.toLowerCase().includes(q);
       const matchType = b.tripType.toLowerCase().includes(q);
-      return matchId || matchPickup || matchDrop || matchType;
+      const matchDriver = b.driverName?.toLowerCase().includes(q);
+      return matchId || matchPickup || matchDrop || matchType || matchDriver;
     }
 
     return true;
   });
 
+  const upcomingCount = customerBookings.filter((b) => b.status !== "COMPLETED" && b.status !== "CANCELLED").length;
+  const completedCount = customerBookings.filter((b) => b.status === "COMPLETED").length;
+  const cancelledCount = customerBookings.filter((b) => b.status === "CANCELLED").length;
+
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
+    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
       <CustomerNavbar />
 
       <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8">
+        {/* Page Header */}
         <PageHeader
-          title="My Bookings & Journey History"
-          description="Track active cab dispatch status, view assigned chauffeur credentials, and print GST receipts."
+          title="My Bookings"
+          description="View and manage your previous and upcoming rides."
           breadcrumbs={[
             { label: "Home", href: "/" },
             { label: "Customer Portal", href: "/customer" },
@@ -87,8 +94,8 @@ export default function CustomerBookingsPage() {
           ]}
           actions={
             <Link href="/book">
-              <Button variant="accent" size="sm" leftIcon={<Plus className="w-3.5 h-3.5" />}>
-                Book New Ride
+              <Button variant="accent" size="sm" leftIcon={<Plus className="w-3.5 h-3.5" />} className="font-bold shadow-xs">
+                Book a Cab
               </Button>
             </Link>
           }
@@ -97,205 +104,197 @@ export default function CustomerBookingsPage() {
         {/* Tab & Search Filter Bar */}
         <div className="mt-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
           {/* Tabs */}
-          <div className="flex items-center p-1 bg-white rounded-lg border border-slate-200 shadow-sm text-xs font-medium">
+          <div className="flex items-center p-1 bg-white rounded-lg border border-slate-200 shadow-xs text-xs font-medium overflow-x-auto">
             <button
-              type="button"
               onClick={() => setActiveTab("ALL")}
-              className={`px-3 py-1.5 rounded-md transition-colors ${
+              className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap ${
                 activeTab === "ALL"
-                  ? "bg-slate-900 text-white font-semibold"
+                  ? "bg-slate-900 text-white font-bold"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
               All Rides ({customerBookings.length})
             </button>
-
             <button
-              type="button"
-              onClick={() => setActiveTab("ACTIVE")}
-              className={`px-3 py-1.5 rounded-md transition-colors ${
-                activeTab === "ACTIVE"
-                  ? "bg-slate-900 text-white font-semibold"
+              onClick={() => setActiveTab("UPCOMING")}
+              className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap ${
+                activeTab === "UPCOMING"
+                  ? "bg-slate-900 text-white font-bold"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              Active / Upcoming (
-              {
-                customerBookings.filter(
-                  (b) => b.status !== "COMPLETED" && b.status !== "CANCELLED"
-                ).length
-              }
-              )
+              Upcoming ({upcomingCount})
             </button>
-
             <button
-              type="button"
               onClick={() => setActiveTab("COMPLETED")}
-              className={`px-3 py-1.5 rounded-md transition-colors ${
+              className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap ${
                 activeTab === "COMPLETED"
-                  ? "bg-slate-900 text-white font-semibold"
+                  ? "bg-slate-900 text-white font-bold"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              Completed ({customerBookings.filter((b) => b.status === "COMPLETED").length})
+              Completed ({completedCount})
             </button>
-
             <button
-              type="button"
               onClick={() => setActiveTab("CANCELLED")}
-              className={`px-3 py-1.5 rounded-md transition-colors ${
+              className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap ${
                 activeTab === "CANCELLED"
-                  ? "bg-slate-900 text-white font-semibold"
+                  ? "bg-slate-900 text-white font-bold"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              Cancelled ({customerBookings.filter((b) => b.status === "CANCELLED").length})
+              Cancelled ({cancelledCount})
             </button>
           </div>
 
-          {/* Search Box */}
-          <div className="relative sm:w-72">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+          {/* Search Bar */}
+          <div className="relative min-w-[240px] sm:min-w-[280px]">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Search by ID, route, destination..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-white border border-slate-200 rounded-md pl-9 pr-3 py-1.5 text-xs placeholder:text-slate-400 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 shadow-sm"
+              placeholder="Search booking or route..."
+              className="w-full h-9 pl-9 pr-3 text-xs rounded-lg border border-slate-200 bg-white text-slate-900 focus:border-blue-600 focus:ring-1 focus:ring-blue-600 outline-hidden"
             />
           </div>
         </div>
 
-        {/* Empty State */}
-        {filteredBookings.length === 0 && (
-          <Card className="mt-6 p-8 text-center border-slate-200">
-            <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-400 mx-auto flex items-center justify-center mb-3">
-              <Car className="w-6 h-6" />
+        {/* Bookings List / Table */}
+        <div className="mt-6">
+          {filteredBookings.length === 0 ? (
+            <div className="bg-white rounded-xl border border-slate-200 p-12 text-center space-y-3">
+              <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-400 mx-auto flex items-center justify-center">
+                <Car className="w-6 h-6" />
+              </div>
+              <h3 className="text-sm font-bold text-slate-900">No journeys match your filter</h3>
+              <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                No bookings found under this category. Plan a new ride across Patna or outstation.
+              </p>
+              <div className="pt-2">
+                <Link href="/book">
+                  <Button variant="accent" size="sm">
+                    Book a Cab Now
+                  </Button>
+                </Link>
+              </div>
             </div>
-            <h4 className="text-base font-bold text-slate-900">No journeys found</h4>
-            <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1">
-              There are no rides matching your current filter selection.
-            </p>
-            <div className="mt-4">
-              <Link href="/book">
-                <Button variant="accent" size="sm">
-                  Book a Cab Now
-                </Button>
-              </Link>
-            </div>
-          </Card>
-        )}
+          ) : (
+            <>
+              {/* Desktop Table View */}
+              <div className="hidden md:block">
+                <TableContainer>
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Booking Ref</TableHead>
+                        <TableHead>Travel Date</TableHead>
+                        <TableHead>Route & Type</TableHead>
+                        <TableHead>Vehicle & Chauffeur</TableHead>
+                        <TableHead>Fare</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="text-right">Action</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredBookings.map((b) => (
+                        <TableRow key={b.id}>
+                          <TableCell className="font-mono font-bold text-slate-900 text-xs">
+                            {b.id}
+                          </TableCell>
+                          <TableCell className="text-xs">
+                            <div className="font-medium text-slate-900">{b.pickupDate}</div>
+                            <div className="text-[11px] text-slate-500">{b.pickupTime}</div>
+                          </TableCell>
+                          <TableCell className="text-xs max-w-xs">
+                            <div className="font-medium text-slate-900 truncate">
+                              {b.pickupLocation} → {b.dropLocation}
+                            </div>
+                            <div className="text-[11px] text-blue-600 font-semibold">{b.tripType} Service</div>
+                          </TableCell>
+                          <TableCell className="text-xs">
+                            <div className="font-semibold text-slate-800">{b.vehicleCategory} ({b.vehicleModel || "Etios/Dzire"})</div>
+                            <div className="text-[11px] text-slate-500">
+                              Driver: {b.driverName || "Pending Dispatch"}
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-xs font-bold text-slate-900">
+                            ₹{b.fare.toLocaleString("en-IN")}
+                          </TableCell>
+                          <TableCell>
+                            <StatusBadge status={b.status} size="sm" />
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Link href={`/customer/bookings/${b.id}`}>
+                              <Button variant="outline" size="sm" className="text-xs font-semibold">
+                                View Trip
+                              </Button>
+                            </Link>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              </div>
 
-        {/* Desktop Table View */}
-        {filteredBookings.length > 0 && (
-          <div className="mt-4 hidden md:block">
-            <TableContainer>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Booking Reference</TableHead>
-                    <TableHead>Service / Category</TableHead>
-                    <TableHead>Route (Pickup → Drop)</TableHead>
-                    <TableHead>Pickup Date & Time</TableHead>
-                    <TableHead>Assigned Chauffeur</TableHead>
-                    <TableHead>Fare Amount</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Action</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredBookings.map((b) => (
-                    <TableRow key={b.id}>
-                      <TableCell className="font-mono font-semibold text-blue-700 text-xs">
-                        <Link href={`/customer/bookings/${b.id}`} className="hover:underline">
-                          {b.id}
-                        </Link>
-                      </TableCell>
-                      <TableCell className="font-medium text-slate-800 text-xs">
-                        {b.tripType} • {b.vehicleCategory}
-                      </TableCell>
-                      <TableCell className="text-xs max-w-xs">
-                        <div className="text-slate-900 font-medium truncate">{b.pickupLocation}</div>
-                        <div className="text-slate-500 truncate">→ {b.dropLocation}</div>
-                      </TableCell>
-                      <TableCell className="text-xs text-slate-600">
-                        <div>{b.pickupDate}</div>
-                        <div className="text-slate-400">{b.pickupTime}</div>
-                      </TableCell>
-                      <TableCell className="text-xs">
-                        {b.driverName ? (
-                          <div>
-                            <span className="font-medium text-slate-900">{b.driverName}</span>
-                            <div className="text-slate-400 font-mono text-[11px]">{b.vehiclePlate || "Assigned"}</div>
-                          </div>
-                        ) : (
-                          <span className="text-slate-400 italic">Pending Allocation</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-xs font-bold text-slate-900">
-                        ₹{b.fare.toLocaleString("en-IN")}
-                      </TableCell>
-                      <TableCell>
-                        <StatusBadge status={b.status} size="sm" />
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Link href={`/customer/bookings/${b.id}`}>
-                          <Button variant="outline" size="sm" className="h-7 text-xs">
-                            View Details
-                          </Button>
-                        </Link>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          </div>
-        )}
+              {/* Mobile Cards View */}
+              <div className="md:hidden space-y-3.5">
+                {filteredBookings.map((b) => (
+                  <div
+                    key={b.id}
+                    className="bg-white rounded-xl border border-slate-200 shadow-xs p-4 space-y-3"
+                  >
+                    <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                      <div>
+                        <span className="text-xs font-mono font-bold text-slate-900">{b.id}</span>
+                        <span className="text-[11px] text-blue-600 font-semibold block">{b.tripType}</span>
+                      </div>
+                      <StatusBadge status={b.status} size="sm" />
+                    </div>
 
-        {/* Mobile Cards View */}
-        {filteredBookings.length > 0 && (
-          <div className="mt-4 space-y-3.5 md:hidden">
-            {filteredBookings.map((b) => (
-              <Card key={b.id} className="p-4 space-y-3 border-slate-200">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono font-bold text-xs text-blue-700">{b.id}</span>
-                  <StatusBadge status={b.status} size="sm" />
-                </div>
+                    <div className="space-y-1.5 text-xs">
+                      <div className="flex items-start gap-2">
+                        <MapPin className="w-3.5 h-3.5 text-blue-600 shrink-0 mt-0.5" />
+                        <div>
+                          <span className="text-slate-400 text-[10px] block uppercase font-semibold">Pickup</span>
+                          <span className="font-semibold text-slate-900">{b.pickupLocation}</span>
+                        </div>
+                      </div>
 
-                <div className="text-xs space-y-1">
-                  <div className="font-semibold text-slate-900">
-                    {b.tripType} • {b.vehicleCategory}
-                  </div>
-                  <div className="text-slate-600 flex items-start gap-1">
-                    <MapPin className="w-3.5 h-3.5 text-blue-600 shrink-0 mt-0.5" />
-                    <span className="truncate">{b.pickupLocation}</span>
-                  </div>
-                  <div className="text-slate-600 flex items-start gap-1">
-                    <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                    <span className="truncate">{b.dropLocation}</span>
-                  </div>
-                </div>
+                      <div className="flex items-start gap-2">
+                        <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                        <div>
+                          <span className="text-slate-400 text-[10px] block uppercase font-semibold">Drop</span>
+                          <span className="font-semibold text-slate-900">{b.dropLocation}</span>
+                        </div>
+                      </div>
+                    </div>
 
-                <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-                  <div>
-                    <span className="text-slate-500">
-                      {b.pickupDate} • {b.pickupTime}
-                    </span>
-                    <div className="font-bold text-slate-900 text-sm">
-                      ₹{b.fare.toLocaleString("en-IN")}
+                    <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-[11px] text-slate-600">
+                      <div>
+                        <span className="text-slate-400 block">Schedule:</span>
+                        <span className="font-semibold text-slate-800">{b.pickupDate} {b.pickupTime}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block">Total Fare:</span>
+                        <span className="font-bold text-slate-900 text-xs">₹{b.fare.toLocaleString("en-IN")}</span>
+                      </div>
+                    </div>
+
+                    <div className="pt-2">
+                      <Link href={`/customer/bookings/${b.id}`} className="w-full">
+                        <Button variant="primary" size="sm" className="w-full text-xs font-semibold justify-center">
+                          View Trip Sheet
+                        </Button>
+                      </Link>
                     </div>
                   </div>
-                  <Link href={`/customer/bookings/${b.id}`}>
-                    <Button variant="outline" size="sm">
-                      Details
-                    </Button>
-                  </Link>
-                </div>
-              </Card>
-            ))}
-          </div>
-        )}
+                ))}
+              </div>
+            </>
+          )}
+        </div>
       </main>
 
       <CustomerFooter />

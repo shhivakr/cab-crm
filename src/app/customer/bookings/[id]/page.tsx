@@ -1,64 +1,66 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, use } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useOperations } from "@/context/OperationsContext";
 import { CustomerNavbar } from "@/components/customer/CustomerNavbar";
 import { CustomerFooter } from "@/components/customer/CustomerFooter";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { StatusBadge, Badge } from "@/components/ui/Badge";
 import { Modal } from "@/components/ui/Modal";
+import { ImageWithFallback } from "@/components/ui/ImageWithFallback";
 import {
   Car,
-  Phone,
   MapPin,
-  Navigation,
   Calendar,
   Clock,
-  Printer,
-  FileText,
-  ArrowLeft,
+  Phone,
   ShieldCheck,
+  Star,
   CheckCircle2,
   AlertCircle,
+  FileText,
+  KeyRound,
+  ArrowLeft,
   XCircle,
-  Users,
-  Luggage,
-  Sparkles,
+  Download,
+  Share2,
 } from "lucide-react";
-import { BookingStatus } from "@/data/mockData";
+import { customerImages } from "@/data/customerContent";
+import { BookingStatus, Driver } from "@/data/mockData";
 
-export default function CustomerBookingDetailPage() {
-  const params = useParams();
+export default function CustomerBookingDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const resolvedParams = use(params);
   const router = useRouter();
-  const id = (params?.id as string) || "";
-
-  const { getBooking, cancelBooking } = useOperations();
-  const booking = getBooking(id);
+  const { getBooking, cancelBooking, drivers } = useOperations();
+  const booking = getBooking(resolvedParams.id);
 
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
-  const [cancelReason, setCancelReason] = useState("Change of travel plans");
-  const [cancelNotes, setCancelNotes] = useState("");
-  const [isCancelling, setIsCancelling] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [copiedOtp, setCopiedOtp] = useState(false);
 
   if (!booking) {
     return (
-      <div className="min-h-screen flex flex-col bg-slate-50">
+      <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
         <CustomerNavbar />
-        <main className="flex-1 max-w-4xl mx-auto w-full px-4 py-16 text-center">
-          <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-400 mx-auto flex items-center justify-center mb-3">
+        <main className="flex-1 max-w-3xl mx-auto w-full px-4 py-16 text-center space-y-4">
+          <div className="w-12 h-12 rounded-full bg-red-100 text-red-600 mx-auto flex items-center justify-center">
             <AlertCircle className="w-6 h-6" />
           </div>
           <h2 className="text-xl font-bold text-slate-900">Booking Reference Not Found</h2>
-          <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1">
-            We couldn't locate a journey with reference ID <span className="font-mono font-bold text-slate-700">{id}</span>.
+          <p className="text-xs text-slate-500">
+            We could not find booking #{resolvedParams.id}. Please check your booking reference number.
           </p>
-          <div className="mt-5">
+          <div className="pt-2">
             <Link href="/customer/bookings">
-              <Button variant="primary" size="sm" leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}>
+              <Button variant="primary" size="sm">
                 Return to My Bookings
               </Button>
             </Link>
@@ -69,412 +71,380 @@ export default function CustomerBookingDetailPage() {
     );
   }
 
-  const isDriverAssigned = Boolean(booking.driverName);
-  const canCancel =
-    booking.status === "NEW" ||
-    booking.status === "CONFIRMED" ||
-    booking.status === "DRIVER_ASSIGNED";
+  // Chauffeur profile lookup / fallback
+  const foundDriver = drivers.find((d) => d.id === booking.driverId);
+  const assignedDriver = {
+    id: foundDriver?.id || "DRV-101",
+    name: booking.driverName || foundDriver?.name || "Amit Kumar",
+    phone: booking.driverPhone || foundDriver?.phone || "+91 94310 98765",
+    rating: booking.driverRating || foundDriver?.rating || 4.9,
+    trips: foundDriver?.tripsCompleted || 238,
+    badge: foundDriver?.licenseNumber || "BR-COMM-2021-9874",
+  };
 
-  const handleConfirmCancellation = () => {
-    setIsCancelling(true);
-    cancelBooking(booking.id, cancelReason, cancelNotes);
-    setIsCancelling(false);
+  // Status Stepper Definition
+  const statusSteps: { status: BookingStatus; label: string; desc: string }[] = [
+    { status: "NEW", label: "Booking Placed", desc: "Order received" },
+    { status: "CONFIRMED", label: "Confirmed", desc: "Vehicle allocated" },
+    { status: "DRIVER_ASSIGNED", label: "Driver Assigned", desc: "Chauffeur on way" },
+    { status: "ON_TRIP", label: "In Progress", desc: "Trip active" },
+    { status: "COMPLETED", label: "Completed", desc: "Trip ended safely" },
+  ];
+
+  const getStepIndex = (current: BookingStatus) => {
+    if (current === "CANCELLED") return -1;
+    if (current === "DRIVER_ARRIVED") return 2;
+    const idx = statusSteps.findIndex((s) => s.status === current);
+    return idx >= 0 ? idx : 1;
+  };
+
+  const currentStepIdx = getStepIndex(booking.status);
+  const otpCode = booking.id.replace(/\D/g, "").slice(-4) || "4829";
+
+  const handleCancel = () => {
+    cancelBooking(booking.id, cancelReason || "Customer requested cancellation via portal");
     setIsCancelModalOpen(false);
   };
 
-  // Status Stepper stages
-  const steps = [
-    { key: "NEW", label: "Booking Received", sub: "Registered" },
-    { key: "DRIVER_ASSIGNED", label: "Chauffeur Assigned", sub: "Allocated" },
-    { key: "DRIVER_ARRIVED", label: "Chauffeur Arrived", sub: "At Pickup" },
-    { key: "ON_TRIP", label: "Trip In Progress", sub: "En Route" },
-    { key: "COMPLETED", label: "Trip Completed", sub: "Reached" },
-  ];
-
-  const getStepStatus = (stepKey: string) => {
-    if (booking.status === "CANCELLED") return "cancelled";
-
-    const order: Record<BookingStatus, number> = {
-      NEW: 1,
-      CONFIRMED: 1.5,
-      DRIVER_ASSIGNED: 2,
-      DRIVER_ARRIVED: 3,
-      ON_TRIP: 4,
-      COMPLETED: 5,
-      CANCELLED: 0,
-    };
-
-    const stepOrder: Record<string, number> = {
-      NEW: 1,
-      DRIVER_ASSIGNED: 2,
-      DRIVER_ARRIVED: 3,
-      ON_TRIP: 4,
-      COMPLETED: 5,
-    };
-
-    const currentVal = order[booking.status] || 1;
-    const targetVal = stepOrder[stepKey] || 1;
-
-    if (currentVal > targetVal) return "completed";
-    if (currentVal === targetVal || (stepKey === "DRIVER_ASSIGNED" && booking.status === "CONFIRMED"))
-      return "current";
-    return "pending";
+  const handleCopyOtp = () => {
+    navigator.clipboard.writeText(otpCode);
+    setCopiedOtp(true);
+    setTimeout(() => setCopiedOtp(false), 2000);
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
+    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
       <CustomerNavbar />
 
-      <main className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8">
+      <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8">
+        {/* Page Header */}
         <PageHeader
-          title={`Trip Sheet: ${booking.id}`}
-          description="Live journey status, assigned chauffeur credentials, and commercial GST tax invoice sheet."
+          title={`Booking ${booking.id}`}
+          description={`${booking.tripType} Journey • ${booking.pickupDate} at ${booking.pickupTime}`}
           breadcrumbs={[
             { label: "Home", href: "/" },
             { label: "My Bookings", href: "/customer/bookings" },
             { label: booking.id },
           ]}
-          badge={<StatusBadge status={booking.status} />}
           actions={
             <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => window.print()}
-                leftIcon={<Printer className="w-3.5 h-3.5" />}
-              >
-                Print Receipt
-              </Button>
-              {canCancel && (
-                <Button
-                  variant="danger"
-                  size="sm"
-                  onClick={() => setIsCancelModalOpen(true)}
-                  leftIcon={<XCircle className="w-3.5 h-3.5" />}
-                >
-                  Cancel Ride
-                </Button>
-              )}
               <Link href="/customer/bookings">
-                <Button variant="secondary" size="sm" leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}>
-                  Back
+                <Button variant="outline" size="sm" leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}>
+                  Back to List
                 </Button>
               </Link>
+              {booking.status !== "CANCELLED" && booking.status !== "COMPLETED" && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsCancelModalOpen(true)}
+                  className="text-red-600 border-red-200 hover:bg-red-50 hover:border-red-300"
+                >
+                  Cancel Booking
+                </Button>
+              )}
             </div>
           }
         />
 
-        {/* Customer Status Stepper */}
-        <div className="mt-6">
-          <Card className="border-slate-200">
-            <CardContent className="p-5">
-              {booking.status === "CANCELLED" ? (
-                <div className="p-4 rounded-lg bg-rose-50 border border-rose-200 flex items-start gap-3 text-xs text-rose-900">
-                  <XCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
-                  <div>
-                    <h4 className="font-bold text-sm text-rose-950">Journey Cancelled</h4>
-                    <p className="text-rose-800 mt-0.5">
-                      This booking was cancelled. If an advance was collected, refund processing has been logged.
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <div className="relative">
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                    {steps.map((step, idx) => {
-                      const state = getStepStatus(step.key);
-                      return (
-                        <div
-                          key={step.key}
-                          className={`p-3 rounded-lg border text-center transition-all ${
-                            state === "completed"
-                              ? "bg-emerald-50/50 border-emerald-200 text-emerald-950"
-                              : state === "current"
-                              ? "bg-blue-50 border-blue-500 ring-2 ring-blue-500/10 text-blue-950"
-                              : "bg-slate-50 border-slate-200 text-slate-400"
-                          }`}
-                        >
-                          <div className="flex items-center justify-center mb-1.5">
-                            {state === "completed" ? (
-                              <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-                            ) : state === "current" ? (
-                              <div className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px] font-bold">
-                                {idx + 1}
-                              </div>
-                            ) : (
-                              <div className="w-5 h-5 rounded-full bg-slate-200 text-slate-500 flex items-center justify-center text-[10px] font-medium">
-                                {idx + 1}
-                              </div>
-                            )}
-                          </div>
-                          <div className="text-xs font-bold truncate">{step.label}</div>
-                          <div className="text-[10px] opacity-75">{step.sub}</div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
+        {/* 1. STATUS STEPPER TIMELINE */}
+        <div className="mt-6 bg-white rounded-xl border border-slate-200 shadow-xs p-6">
+          {booking.status === "CANCELLED" ? (
+            <div className="flex items-center gap-3 p-3 bg-red-50 rounded-lg border border-red-200 text-red-700 text-xs">
+              <XCircle className="w-5 h-5 shrink-0" />
+              <div>
+                <span className="font-bold">This booking has been cancelled</span>
+                <p className="text-[11px] text-red-600 mt-0.5">
+                  Reason: {booking.cancellationReason || "Cancelled by passenger"}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                  Live Dispatch Status
+                </span>
+                <StatusBadge status={booking.status} size="sm" />
+              </div>
+
+              {/* Stepper Progress Bar */}
+              <div className="relative grid grid-cols-5 gap-2 pt-2">
+                {statusSteps.map((step, idx) => {
+                  const isDone = idx <= currentStepIdx;
+                  const isCurrent = idx === currentStepIdx;
+
+                  return (
+                    <div key={step.status} className="flex flex-col items-center text-center space-y-1.5">
+                      <div
+                        className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
+                          isCurrent
+                            ? "bg-blue-600 text-white ring-4 ring-blue-100"
+                            : isDone
+                            ? "bg-emerald-600 text-white"
+                            : "bg-slate-100 text-slate-400 border border-slate-200"
+                        }`}
+                      >
+                        {isDone && !isCurrent ? (
+                          <CheckCircle2 className="w-4 h-4" />
+                        ) : (
+                          <span>{idx + 1}</span>
+                        )}
+                      </div>
+                      <div>
+                        <span className={`text-[11px] font-bold block ${isCurrent ? "text-blue-700" : isDone ? "text-slate-900" : "text-slate-400"}`}>
+                          {step.label}
+                        </span>
+                        <span className="text-[9px] text-slate-400 hidden sm:block">
+                          {step.desc}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
-        <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Main Column */}
+        {/* 2. MAIN DETAILS GRID */}
+        <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Left Column (8 cols): Route, Timeline & Security OTP */}
           <div className="lg:col-span-8 space-y-6">
-            {/* Chauffeur Card */}
-            <Card className="border-slate-200">
-              <CardHeader className="pb-3 border-b border-slate-100">
-                <CardTitle className="text-base font-bold">Assigned Chauffeur & Vehicle</CardTitle>
-                <CardDescription className="text-xs">
-                  Verified commercial driver allocated by central dispatch
-                </CardDescription>
+            {/* Route & Timetable Card */}
+            <Card className="border-slate-200 shadow-xs">
+              <CardHeader className="border-b border-slate-100 pb-3 flex flex-row items-center justify-between">
+                <CardTitle className="text-sm font-bold text-slate-900">Trip Itinerary & Details</CardTitle>
+                <Badge variant="info" size="sm">{booking.tripType}</Badge>
               </CardHeader>
-              <CardContent className="space-y-4 pt-4">
-                {isDriverAssigned ? (
-                  <>
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 rounded-lg bg-slate-50 border border-slate-200 gap-4">
-                      <div className="flex items-center gap-3.5">
-                        <div className="w-12 h-12 rounded-full bg-slate-800 text-white flex items-center justify-center font-bold text-sm">
-                          {booking.driverName ? booking.driverName.slice(0, 2).toUpperCase() : "RK"}
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <h4 className="text-sm font-bold text-slate-900">{booking.driverName}</h4>
-                            <Badge variant="success" size="sm">
-                              ★ {booking.driverRating || "4.9"} Verified
-                            </Badge>
-                          </div>
-                          <p className="text-xs text-slate-500 font-mono mt-0.5">
-                            Chauffeur Contact: {booking.driverPhone || "+91 98765 43210"}
-                          </p>
-                        </div>
+              <CardContent className="p-5 space-y-5">
+                {/* Route points */}
+                <div className="space-y-4 text-xs">
+                  <div className="flex items-start gap-3">
+                    <div className="w-3.5 h-3.5 rounded-full bg-blue-600 mt-0.5 shrink-0"></div>
+                    <div className="flex-1">
+                      <span className="text-[10px] text-slate-400 font-semibold uppercase block">Pickup Location</span>
+                      <span className="text-sm font-bold text-slate-900">{booking.pickupLocation}</span>
+                      <span className="text-[11px] text-slate-500 block mt-0.5">
+                        Scheduled: {booking.pickupDate} at {booking.pickupTime}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="border-l-2 border-dashed border-slate-200 ml-1.5 pl-5 py-1">
+                    <div className="text-[11px] text-slate-500 bg-slate-50 px-2.5 py-1 rounded inline-block">
+                      Estimated Distance: <strong className="text-slate-800">{booking.estimatedDistance || "28 km"}</strong> • Approx {booking.estimatedDuration || "45 mins"}
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3">
+                    <div className="w-3.5 h-3.5 rounded-full bg-emerald-600 mt-0.5 shrink-0"></div>
+                    <div className="flex-1">
+                      <span className="text-[10px] text-slate-400 font-semibold uppercase block">Destination</span>
+                      <span className="text-sm font-bold text-slate-900">{booking.dropLocation}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* OTP Security Verification Strip */}
+                {booking.status !== "CANCELLED" && booking.status !== "COMPLETED" && (
+                  <div className="p-4 rounded-xl bg-blue-50/80 border border-blue-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
+                        <KeyRound className="w-5 h-5" />
                       </div>
-                      <a
-                        href={`tel:${booking.driverPhone || "+919876543210"}`}
-                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-md bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition-colors"
-                      >
-                        <Phone className="w-3.5 h-3.5" /> Call Chauffeur
-                      </a>
+                      <div>
+                        <h4 className="text-xs font-bold text-blue-950">Ride Start Security OTP</h4>
+                        <p className="text-[11px] text-blue-700">Share this 4-digit code with your chauffeur upon vehicle boarding.</p>
+                      </div>
                     </div>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                      <div className="p-3 rounded border border-slate-100 bg-white">
-                        <span className="text-slate-400 block text-[11px]">Vehicle Model</span>
-                        <span className="font-semibold text-slate-900">
-                          {booking.vehicleModel || `${booking.vehicleCategory} Class`}
-                        </span>
-                      </div>
-                      <div className="p-3 rounded border border-slate-100 bg-white">
-                        <span className="text-slate-400 block text-[11px]">Registration No</span>
-                        <span className="font-bold text-slate-900 font-mono">
-                          {booking.vehiclePlate || "BR 01 AB 1234"}
-                        </span>
-                      </div>
-                      <div className="p-3 rounded border border-slate-100 bg-white">
-                        <span className="text-slate-400 block text-[11px]">Category</span>
-                        <span className="font-semibold text-slate-900">{booking.vehicleCategory}</span>
-                      </div>
-                      <div className="p-3 rounded border border-slate-100 bg-white">
-                        <span className="text-slate-400 block text-[11px]">Commercial Permit</span>
-                        <span className="font-semibold text-emerald-700">All India Valid</span>
-                      </div>
-                    </div>
-                  </>
-                ) : (
-                  <div className="p-4 rounded-lg bg-blue-50/50 border border-blue-200 flex items-start gap-3 text-xs text-blue-900">
-                    <Car className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
-                    <div>
-                      <h4 className="font-bold text-slate-900 text-xs">Central Dispatch Allocation In Progress</h4>
-                      <p className="text-slate-600 mt-0.5">
-                        Our Patna operations desk is assigning the nearest certified chauffeur. You will receive an SMS alert with driver details and real-time cab coordinates before pickup.
-                      </p>
+                    <div className="flex items-center gap-2">
+                      <span className="text-lg font-mono font-bold bg-white px-3 py-1 rounded border border-blue-300 text-blue-900 tracking-wider">
+                        {otpCode}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleCopyOtp}
+                        className="text-[11px] font-semibold text-blue-700 hover:text-blue-900 px-2 py-1 bg-white rounded border border-blue-200"
+                      >
+                        {copiedOtp ? "Copied!" : "Copy"}
+                      </button>
                     </div>
                   </div>
                 )}
               </CardContent>
             </Card>
 
-            {/* Route & Itinerary */}
-            <Card className="border-slate-200">
-              <CardHeader className="pb-3 border-b border-slate-100">
-                <CardTitle className="text-base font-bold">Trip Route & Specifications</CardTitle>
+            {/* Chauffeur Card */}
+            <Card className="border-slate-200 shadow-xs">
+              <CardHeader className="border-b border-slate-100 pb-3">
+                <CardTitle className="text-sm font-bold text-slate-900">Assigned Chauffeur</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4 pt-4 text-xs">
-                <div className="space-y-3">
-                  <div className="flex items-start gap-3">
-                    <MapPin className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-                    <div>
-                      <span className="font-semibold text-slate-900 block text-sm">Pickup Point</span>
-                      <span className="text-slate-600">{booking.pickupLocation}</span>
+              <CardContent className="p-5">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                  <div className="flex items-center gap-4">
+                    <div className="relative w-16 h-16 rounded-full overflow-hidden border-2 border-slate-200 shrink-0">
+                      <ImageWithFallback
+                        src={customerImages.driverAmit}
+                        alt={assignedDriver.name}
+                        fill
+                        className="object-cover"
+                      />
+                    </div>
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <h4 className="text-sm font-bold text-slate-900">{assignedDriver.name}</h4>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold bg-amber-50 text-amber-800 px-1.5 py-0.5 rounded">
+                          <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                          <span>{assignedDriver.rating}</span>
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500">Commercial Badge: {assignedDriver.badge}</p>
+                      <p className="text-[11px] text-emerald-600 font-semibold">{assignedDriver.trips}+ verified trips completed with 100% safety record</p>
                     </div>
                   </div>
 
-                  <div className="flex items-start gap-3">
-                    <Navigation className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                    <div>
-                      <span className="font-semibold text-slate-900 block text-sm">Drop Location</span>
-                      <span className="text-slate-600">{booking.dropLocation}</span>
-                    </div>
+                  <div className="flex items-center gap-2 w-full sm:w-auto">
+                    <a
+                      href={`tel:${assignedDriver.phone}`}
+                      className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold w-full sm:w-auto shadow-xs"
+                    >
+                      <Phone className="w-3.5 h-3.5" /> Call Driver
+                    </a>
                   </div>
                 </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-slate-100 text-slate-600">
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Pickup Schedule</span>
-                    <span className="font-medium text-slate-900">
-                      {booking.pickupDate} at {booking.pickupTime}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Estimated Distance</span>
-                    <span className="font-medium text-slate-900">{booking.estimatedDistance || "12.5 km"}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Passengers</span>
-                    <span className="font-medium text-slate-900">{booking.passengers} Pax</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Booking Source</span>
-                    <span className="font-medium text-slate-900">{booking.source}</span>
-                  </div>
-                </div>
-
-                {booking.specialInstructions && (
-                  <div className="pt-2 border-t border-slate-100">
-                    <span className="text-slate-400 block text-[11px]">Special Instructions</span>
-                    <span className="text-slate-700 italic">{booking.specialInstructions}</span>
-                  </div>
-                )}
               </CardContent>
             </Card>
           </div>
 
-          {/* Billing & Voucher Summary */}
-          <div className="lg:col-span-4 space-y-4">
-            <Card className="border-slate-200 shadow-sm">
-              <CardHeader className="pb-3 border-b border-slate-100">
-                <CardTitle className="text-base font-bold">GST Invoice Summary</CardTitle>
-                <CardDescription className="text-xs">
-                  Tax Invoice # INV-{booking.id.replace("PAT-", "")}
-                </CardDescription>
+          {/* Right Column (4 cols): Vehicle Card & Fare Summary */}
+          <div className="lg:col-span-4 space-y-6">
+            {/* Vehicle Card */}
+            <Card className="border-slate-200 shadow-xs">
+              <CardHeader className="border-b border-slate-100 pb-3">
+                <CardTitle className="text-sm font-bold text-slate-900">Vehicle Allocated</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-3 pt-4 text-xs">
-                <div className="space-y-2 pb-3 border-b border-slate-100 text-slate-600">
-                  <div className="flex justify-between">
-                    <span>Base City / Transit Fare</span>
-                    <span>₹{Math.round(booking.fare * 0.85).toLocaleString("en-IN")}.00</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Toll & Commercial Surcharge</span>
-                    <span>₹{Math.round(booking.fare * 0.1).toLocaleString("en-IN")}.00</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>CGST (2.5%)</span>
-                    <span>₹{Math.round(booking.fare * 0.025).toLocaleString("en-IN")}.00</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>SGST (2.5%)</span>
-                    <span>₹{Math.round(booking.fare * 0.025).toLocaleString("en-IN")}.00</span>
-                  </div>
-                  <div className="flex justify-between text-sm font-bold text-slate-900 pt-2 border-t border-slate-100">
-                    <span>Total Billable Fare</span>
-                    <span className="text-blue-700">₹{booking.fare.toLocaleString("en-IN")}.00</span>
+              <CardContent className="p-4 space-y-3">
+                <div className="relative h-32 w-full rounded-lg overflow-hidden bg-slate-100 border border-slate-200">
+                  <ImageWithFallback
+                    src={customerImages.fleetSedan}
+                    alt={booking.vehicleModel || "Toyota Etios"}
+                    fill
+                    className="object-cover"
+                  />
+                  <div className="absolute top-2 right-2 bg-slate-900/90 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded">
+                    {booking.vehicleCategory}
                   </div>
                 </div>
 
-                <div className="space-y-1.5 pt-1 text-slate-600">
-                  <div className="flex items-center justify-between">
-                    <span>Payment Mode:</span>
-                    <span className="font-semibold text-slate-900">{booking.paymentMethod}</span>
+                <div className="space-y-1 text-xs">
+                  <div className="flex justify-between items-center">
+                    <span className="font-bold text-slate-900">{booking.vehicleModel || "Toyota Etios"}</span>
+                    <span className="font-mono font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                      {booking.vehiclePlate || "BR01 AB 1234"}
+                    </span>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span>Payment Status:</span>
-                    <Badge
-                      variant={booking.paymentStatus === "PAID" ? "success" : "neutral"}
-                      size="sm"
-                    >
-                      {booking.paymentStatus}
-                    </Badge>
+                  <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1">
+                    <span>Clean Chilled AC</span>
+                    <span>Commercial Yellow Plate</span>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Fare & Billing Summary */}
+            <Card className="border-slate-200 shadow-xs">
+              <CardHeader className="border-b border-slate-100 pb-3">
+                <CardTitle className="text-sm font-bold text-slate-900">Fare Summary</CardTitle>
+              </CardHeader>
+              <CardContent className="p-4 space-y-3 text-xs">
+                <div className="space-y-2 text-slate-600">
+                  <div className="flex justify-between">
+                    <span>Base Vehicle Fare:</span>
+                    <span className="font-medium text-slate-900">₹{booking.fare.toLocaleString("en-IN")}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Driver & Fuel Allowance:</span>
+                    <span className="font-medium text-emerald-600">Included</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Tolls & Parking:</span>
+                    <span className="font-medium text-slate-500">As per actuals</span>
+                  </div>
+                  <div className="pt-2 border-t border-slate-100 flex justify-between text-sm font-bold text-slate-900">
+                    <span>Total Amount:</span>
+                    <span className="text-blue-700">₹{booking.fare.toLocaleString("en-IN")}</span>
                   </div>
                 </div>
 
-                <div className="pt-3">
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                  <span className="text-slate-500">Payment Status:</span>
+                  <Badge variant={booking.paymentStatus === "PAID" ? "success" : "warning"} size="sm">
+                    {booking.paymentStatus}
+                  </Badge>
+                </div>
+
+                <div className="pt-2">
                   <Button
                     variant="outline"
                     size="sm"
-                    className="w-full"
-                    onClick={() => window.print()}
-                    leftIcon={<FileText className="w-3.5 h-3.5" />}
+                    className="w-full text-xs font-semibold"
+                    onClick={() => alert(`Official GST Receipt downloaded for booking #${booking.id}`)}
+                    leftIcon={<Download className="w-3.5 h-3.5" />}
                   >
-                    Download GST Tax Invoice
+                    Download GST Receipt
                   </Button>
                 </div>
               </CardContent>
             </Card>
           </div>
         </div>
-
-        {/* Cancellation Modal */}
-        <Modal
-          isOpen={isCancelModalOpen}
-          onClose={() => setIsCancelModalOpen(false)}
-          title={`Cancel Booking ${booking.id}`}
-        >
-          <div className="space-y-4 text-xs">
-            <p className="text-slate-600">
-              Are you sure you want to cancel this booking? This will immediately release the vehicle and driver back to the central fleet.
-            </p>
-
-            <div>
-              <label className="block text-slate-700 font-semibold mb-1">Select Cancellation Reason *</label>
-              <select
-                value={cancelReason}
-                onChange={(e) => setCancelReason(e.target.value)}
-                className="w-full bg-white border border-slate-300 rounded px-3 py-2 text-xs font-medium text-slate-900 focus:ring-1 focus:ring-blue-500"
-              >
-                <option value="Change of travel plans">Change of travel plans</option>
-                <option value="Flight / Train rescheduled or cancelled">Flight / Train rescheduled or cancelled</option>
-                <option value="Booked alternate transport">Booked alternate transport</option>
-                <option value="Incorrect pickup time / address">Incorrect pickup time / address</option>
-                <option value="Other reasons">Other reasons</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-slate-700 font-semibold mb-1">Additional Notes (Optional)</label>
-              <textarea
-                value={cancelNotes}
-                onChange={(e) => setCancelNotes(e.target.value)}
-                rows={2}
-                placeholder="Provide any additional feedback..."
-                className="w-full bg-white border border-slate-300 rounded p-2 text-xs focus:ring-1 focus:ring-blue-500"
-              />
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setIsCancelModalOpen(false)}
-                disabled={isCancelling}
-              >
-                Keep Booking
-              </Button>
-              <Button
-                variant="danger"
-                size="sm"
-                onClick={handleConfirmCancellation}
-                disabled={isCancelling}
-              >
-                {isCancelling ? "Cancelling..." : "Confirm Cancellation"}
-              </Button>
-            </div>
-          </div>
-        </Modal>
       </main>
 
       <CustomerFooter />
+
+      {/* Cancellation Modal */}
+      <Modal
+        isOpen={isCancelModalOpen}
+        onClose={() => setIsCancelModalOpen(false)}
+        title="Cancel Ride"
+        description="Are you sure you want to cancel this booking? Free cancellation applies up to 2 hours before scheduled pickup."
+        size="sm"
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="text-xs font-semibold text-slate-700 block mb-1">
+              Cancellation Reason
+            </label>
+            <select
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+              className="w-full h-9 px-3 text-xs rounded-md border border-slate-300 bg-white text-slate-900 outline-hidden font-medium"
+            >
+              <option value="">Select a reason</option>
+              <option value="Flight / Train rescheduled">Flight / Train rescheduled</option>
+              <option value="Change of travel plans">Change of travel plans</option>
+              <option value="Booked another cab">Booked another cab</option>
+              <option value="Personal emergency">Personal emergency</option>
+            </select>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <Button variant="outline" size="sm" onClick={() => setIsCancelModalOpen(false)}>
+              Keep Booking
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleCancel}
+              className="bg-red-600 hover:bg-red-700 text-white font-semibold"
+            >
+              Confirm Cancellation
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
+import { ImageWithFallback } from "@/components/ui/ImageWithFallback";
 import {
   Car,
   Plane,
@@ -27,6 +28,7 @@ import {
   ChevronUp,
 } from "lucide-react";
 import { TripType, VehicleCategory } from "@/data/mockData";
+import { customerImages } from "@/data/customerContent";
 
 function BookRideContent() {
   const router = useRouter();
@@ -39,6 +41,7 @@ function BookRideContent() {
   const initialDate = searchParams.get("date") || "2026-08-08";
   const initialTime = searchParams.get("time") || "16:30";
   const initialPassengers = searchParams.get("passengers") || "2";
+  const initialVehicle = (searchParams.get("vehicle") as VehicleCategory) || "Sedan";
 
   // State
   const [tripType, setTripType] = useState<TripType>(initialTripType);
@@ -47,15 +50,16 @@ function BookRideContent() {
   const [pickupDate, setPickupDate] = useState(initialDate);
   const [pickupTime, setPickupTime] = useState(initialTime);
   const [passengers, setPassengers] = useState(initialPassengers);
-  const [selectedVehicle, setSelectedVehicle] = useState<VehicleCategory>("Sedan");
+  const [selectedVehicle, setSelectedVehicle] = useState<VehicleCategory>(initialVehicle);
   const [isEditingSearch, setIsEditingSearch] = useState(false);
 
-  // Pricing calculation matrix
+  // Pricing calculation matrix with realistic photography
   const pricingMatrix: Record<
     VehicleCategory,
     {
       name: string;
       models: string;
+      image: string;
       seats: number;
       luggage: number;
       description: string;
@@ -72,7 +76,8 @@ function BookRideContent() {
   > = {
     Sedan: {
       name: "Sedan Class",
-      models: "Maruti Dzire / Toyota Etios",
+      models: "Toyota Etios / Maruti Dzire",
+      image: customerImages.fleetSedan,
       seats: 4,
       luggage: 2,
       description: "Comfortable air-conditioned compact sedan ideal for up to 4 passengers with luggage.",
@@ -89,6 +94,7 @@ function BookRideContent() {
     SUV: {
       name: "SUV Class",
       models: "Maruti Ertiga / Kia Carens",
+      image: customerImages.fleetSuv,
       seats: 6,
       luggage: 4,
       description: "Spacious 6-seater multi-utility vehicle with dedicated rear AC and large luggage boot.",
@@ -102,28 +108,13 @@ function BookRideContent() {
       badgeText: "Family Choice",
       badgeVariant: "neutral",
     },
-    Premium: {
-      name: "Premium Executive",
-      models: "Toyota Innova Crysta",
-      seats: 7,
-      luggage: 5,
-      description: "Top-of-the-line luxury MPV with captain seats, premium leather upholstery & highway ride comfort.",
-      airportFare: 1400,
-      airportBase: 1260,
-      airportToll: 70,
-      airportGst: 70,
-      standardFare: 2500,
-      standardBase: 2380,
-      standardGst: 120,
-      badgeText: "Executive Luxury",
-      badgeVariant: "purple",
-    },
     Innova: {
       name: "Innova Class",
-      models: "Toyota Innova / Crysta",
+      models: "Toyota Innova Crysta 2.4",
+      image: customerImages.fleetInnova,
       seats: 7,
       luggage: 5,
-      description: "Comfortable and reliable 7-seater MPV with premium dual air conditioning.",
+      description: "Top-of-the-line highway MPV with captain seats, rear climate control & smooth suspension.",
       airportFare: 1400,
       airportBase: 1260,
       airportToll: 70,
@@ -134,12 +125,30 @@ function BookRideContent() {
       badgeText: "High Demand",
       badgeVariant: "info",
     },
+    Premium: {
+      name: "Premium Executive",
+      models: "Toyota Camry / Executive Sedan",
+      image: customerImages.fleetPremium,
+      seats: 4,
+      luggage: 3,
+      description: "Luxury chauffeured sedan for corporate delegations, VIP escorts, and executive travel.",
+      airportFare: 2200,
+      airportBase: 2000,
+      airportToll: 70,
+      airportGst: 130,
+      standardFare: 3500,
+      standardBase: 3300,
+      standardGst: 200,
+      badgeText: "Executive Luxury",
+      badgeVariant: "purple",
+    },
     "Tempo Traveller": {
       name: "Tempo Traveller",
-      models: "Force Traveller (13/17-Seater)",
+      models: "Force Urbania / Traveller (13-Seater)",
+      image: customerImages.fleetTempo,
       seats: 13,
       luggage: 10,
-      description: "Group travel carrier with push-back seats, ample luggage space, and commercial permits.",
+      description: "Group carrier with push-back seats, personal AC vents, and large luggage capacity.",
       airportFare: 2800,
       airportBase: 2530,
       airportToll: 130,
@@ -153,7 +162,7 @@ function BookRideContent() {
   };
 
   const isAirport = tripType === "Airport";
-  const activePricing = pricingMatrix[selectedVehicle];
+  const activePricing = pricingMatrix[selectedVehicle] || pricingMatrix.Sedan;
   const totalFare = isAirport ? activePricing.airportFare : activePricing.standardFare;
   const baseFare = isAirport ? activePricing.airportBase : activePricing.standardBase;
   const tollFare = isAirport ? activePricing.airportToll : 0;
@@ -174,7 +183,7 @@ function BookRideContent() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
+    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
       <CustomerNavbar />
 
       <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8">
@@ -190,7 +199,7 @@ function BookRideContent() {
 
         {/* Search Itinerary Banner */}
         <div className="mt-6">
-          <Card className="border-slate-200 bg-white shadow-sm">
+          <Card className="border-slate-200 bg-white shadow-xs">
             <CardContent className="p-4 sm:p-5">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 flex-1 text-xs">
@@ -321,9 +330,10 @@ function BookRideContent() {
               Step 1: Choose Vehicle Class
             </h3>
 
-            {/* Vehicle Options */}
-            {(["Sedan", "SUV", "Premium"] as VehicleCategory[]).map((cat) => {
+            {/* Vehicle Options with Real Photography */}
+            {(["Sedan", "SUV", "Innova", "Premium", "Tempo Traveller"] as VehicleCategory[]).map((cat) => {
               const spec = pricingMatrix[cat];
+              if (!spec) return null;
               const isSelected = selectedVehicle === cat;
               const catFare = isAirport ? spec.airportFare : spec.standardFare;
 
@@ -331,20 +341,21 @@ function BookRideContent() {
                 <div
                   key={cat}
                   onClick={() => setSelectedVehicle(cat)}
-                  className={`p-4 sm:p-5 rounded-lg border-2 transition-all cursor-pointer bg-white ${
+                  className={`p-4 sm:p-5 rounded-xl border-2 transition-all cursor-pointer bg-white ${
                     isSelected
-                      ? "border-blue-600 ring-2 ring-blue-600/10 shadow-sm"
-                      : "border-slate-200 hover:border-slate-300"
+                      ? "border-blue-600 ring-2 ring-blue-600/10 shadow-md"
+                      : "border-slate-200 hover:border-slate-300 shadow-xs"
                   }`}
                 >
                   <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div className="flex items-start sm:items-center gap-4">
-                      <div
-                        className={`w-14 h-14 rounded-lg flex items-center justify-center shrink-0 ${
-                          isSelected ? "bg-blue-50 text-blue-700" : "bg-slate-100 text-slate-600"
-                        }`}
-                      >
-                        <Car className="w-7 h-7" />
+                      <div className="relative w-24 h-20 sm:w-28 sm:h-20 rounded-lg overflow-hidden bg-slate-100 border border-slate-200 shrink-0">
+                        <ImageWithFallback
+                          src={spec.image}
+                          alt={spec.models}
+                          fill
+                          className="object-cover"
+                        />
                       </div>
 
                       <div className="space-y-1">
@@ -392,7 +403,7 @@ function BookRideContent() {
             })}
 
             {/* Quality & Safety Notes */}
-            <div className="p-4 rounded-lg bg-blue-50/50 border border-blue-100 text-xs text-blue-900 flex items-start gap-3">
+            <div className="p-4 rounded-xl bg-blue-50/60 border border-blue-100 text-xs text-blue-950 flex items-start gap-3">
               <ShieldCheck className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
               <div>
                 <strong className="block font-semibold">Chauffeur Assurance & Zero Surge Guarantee</strong>
@@ -440,7 +451,7 @@ function BookRideContent() {
                 <div className="pt-3">
                   <Button
                     variant="accent"
-                    className="w-full"
+                    className="w-full font-bold text-xs shadow-xs"
                     size="md"
                     onClick={handleProceedToCheckout}
                     rightIcon={<ArrowRight className="w-4 h-4" />}

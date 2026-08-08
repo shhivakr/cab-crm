@@ -6,36 +6,51 @@ import { useOperations } from "@/context/OperationsContext";
 import { CustomerNavbar } from "@/components/customer/CustomerNavbar";
 import { CustomerFooter } from "@/components/customer/CustomerFooter";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/Card";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Badge } from "@/components/ui/Badge";
 import {
   User,
+  Building,
+  CheckCircle2,
+  Save,
   Phone,
   Mail,
-  Building,
   MapPin,
+  FileText,
   ShieldCheck,
-  Check,
-  CheckCircle2,
-  Bookmark,
-  Plus,
+  CreditCard,
+  Car,
 } from "lucide-react";
 
 export default function CustomerProfilePage() {
   const { currentCustomerId, getCustomer, updateCustomer } = useOperations();
-  const customer = getCustomer(currentCustomerId);
+  const customer = getCustomer(currentCustomerId) || {
+    id: "CUST-101",
+    name: "Rahul Kumar",
+    phone: "+91 98765 43210",
+    email: "rahul.kumar@gmail.com",
+    type: "retail",
+    status: "ACTIVE",
+    city: "Patna",
+    companyName: "Kumar Infotech Pvt Ltd",
+    gstin: "10AAECP1234F1Z5",
+  };
 
-  const [name, setName] = useState(customer?.name || "Rahul Kumar");
-  const [phone, setPhone] = useState(customer?.phone || "+91 98765 43210");
-  const [email, setEmail] = useState(customer?.email || "rahul.kumar@gmail.com");
-  const [city, setCity] = useState(customer?.city || "Patna");
-  const [companyName, setCompanyName] = useState(customer?.companyName || "Kumar Tech Solutions Pvt Ltd");
-  const [gstin, setGstin] = useState(customer?.gstin || "10ABCDE1234F1Z9");
+  const [name, setName] = useState(customer.name || "Rahul Kumar");
+  const [phone, setPhone] = useState(customer.phone || "+91 98765 43210");
+  const [email, setEmail] = useState(customer.email || "rahul.kumar@gmail.com");
+  const [city, setCity] = useState(customer.city || "Patna");
+  const [companyName, setCompanyName] = useState(customer.companyName || "Kumar Infotech Pvt Ltd");
+  const [gstin, setGstin] = useState(customer.gstin || "10AAECP1234F1Z5");
+  const [billingAddress, setBillingAddress] = useState("3rd Floor, Maurya Lok Complex, Dak Bungalow, Patna - 800001");
+  const [acPreference, setAcPreference] = useState("Cold AC Always On");
+  const [preferredVehicle, setPreferredVehicle] = useState("Innova Crysta / Premium Sedan");
+
   const [savedSuccess, setSavedSuccess] = useState(false);
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     updateCustomer(currentCustomerId, {
       name,
@@ -50,152 +65,174 @@ export default function CustomerProfilePage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
+    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
       <CustomerNavbar />
 
-      <main className="flex-1 max-w-4xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8">
+      <main className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8">
         <PageHeader
-          title="Passenger & Billing Profile"
-          description="Manage your contact information, default pickup locations, and GST credentials for corporate billing."
+          title="Account & Corporate Billing"
+          description="Manage your contact information, GSTIN details, and ride preferences."
           breadcrumbs={[
             { label: "Home", href: "/" },
             { label: "Customer Portal", href: "/customer" },
-            { label: "Profile" },
+            { label: "Profile & Billing" },
           ]}
-          badge={<Badge variant="success" dot>Verified Account (ID: {currentCustomerId})</Badge>}
         />
 
         {savedSuccess && (
-          <div className="mt-4 p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-center gap-2">
+          <div className="mt-4 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>Profile and billing information successfully synchronized with central dispatch.</span>
+            <span className="font-semibold">Profile and billing settings updated successfully.</span>
           </div>
         )}
 
-        <form onSubmit={handleSaveProfile} className="mt-6 space-y-6">
-          {/* Personal Information */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Personal Contact Information</CardTitle>
-              <CardDescription>Primary contact for trip SMS notifications and driver dispatch</CardDescription>
+        <form onSubmit={handleSubmit} className="mt-6 space-y-6">
+          {/* 1. PERSONAL INFORMATION */}
+          <Card className="border-slate-200 shadow-xs">
+            <CardHeader className="border-b border-slate-100 pb-3">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <User className="w-4 h-4 text-blue-600" />
+                  <span>Personal Information</span>
+                </CardTitle>
+                <span className="text-[11px] font-mono text-slate-500 font-semibold">{customer.id}</span>
+              </div>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="p-5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Input
                   label="Full Name *"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  leftIcon={<User className="w-4 h-4 text-slate-400" />}
+                  placeholder="e.g. Rahul Kumar"
+                  required
                 />
                 <Input
-                  label="Mobile Number *"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  leftIcon={<Phone className="w-4 h-4 text-slate-400" />}
-                />
-                <Input
-                  label="Email Address"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  type="email"
-                  leftIcon={<Mail className="w-4 h-4 text-slate-400" />}
-                />
-                <Input
-                  label="Primary Operating City"
+                  label="City / Region *"
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
-                  leftIcon={<MapPin className="w-4 h-4 text-slate-400" />}
+                  placeholder="Patna, Bihar"
+                  required
+                />
+                <Input
+                  label="Mobile Number (Primary for SMS & OTP) *"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="+91 98765 43210"
+                  required
+                />
+                <Input
+                  label="Email Address (for Invoices & Booking confirmation) *"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="rahul@example.com"
+                  required
                 />
               </div>
             </CardContent>
-            <CardFooter>
-              <span className="text-xs text-slate-500">Changes immediately reflect across active bookings</span>
-              <Button type="submit" variant="primary" size="sm" leftIcon={<Check className="w-3.5 h-3.5" />}>
-                Save Changes
-              </Button>
-            </CardFooter>
           </Card>
 
-          {/* Corporate / GST Billing */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Corporate / GST Billing Information</CardTitle>
-              <CardDescription>Optional company details for automatic GST input tax credit invoices</CardDescription>
+          {/* 2. CORPORATE BILLING & GSTIN */}
+          <Card className="border-slate-200 shadow-xs">
+            <CardHeader className="border-b border-slate-100 pb-3">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <Building className="w-4 h-4 text-purple-600" />
+                  <span>Corporate Billing & GSTIN Details</span>
+                </CardTitle>
+                <Badge variant="purple" size="sm">B2B Invoicing</Badge>
+              </div>
+              <CardDescription className="text-xs text-slate-500 mt-1">
+                Enter your company tax details to receive automated GST tax invoices for business trips.
+              </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="p-5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Input
-                  label="Company / Enterprise Name"
+                  label="Registered Company / Organization Name"
                   value={companyName}
                   onChange={(e) => setCompanyName(e.target.value)}
-                  leftIcon={<Building className="w-4 h-4 text-slate-400" />}
+                  placeholder="e.g. Kumar Infotech Pvt Ltd"
                 />
                 <Input
-                  label="GSTIN Number"
+                  label="GSTIN (15-digit Tax Identification)"
                   value={gstin}
                   onChange={(e) => setGstin(e.target.value)}
-                  placeholder="e.g. 10ABCDE1234F1Z9"
+                  placeholder="10AAECP1234F1Z5"
                 />
+                <div className="sm:col-span-2">
+                  <Input
+                    label="Official Registered Billing Address"
+                    value={billingAddress}
+                    onChange={(e) => setBillingAddress(e.target.value)}
+                    placeholder="e.g. 3rd Floor, Maurya Lok Complex, Dak Bungalow, Patna - 800001"
+                  />
+                </div>
               </div>
-              <Input
-                label="Registered Business Address"
-                defaultValue="3rd Floor, Maurya Centre, Fraser Road, Patna - 800001"
-              />
             </CardContent>
-            <CardFooter>
-              <span className="text-xs text-slate-500">GSTIN verified for Bihar jurisdiction (State Code: 10)</span>
-              <Button type="submit" variant="outline" size="sm">
-                Update GST Info
-              </Button>
-            </CardFooter>
           </Card>
 
-          {/* Saved Frequent Locations */}
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle className="text-base">Frequent Locations</CardTitle>
-                  <CardDescription>Quick select locations for 1-click booking</CardDescription>
-                </div>
-                <Badge variant="neutral" size="sm">3 Locations</Badge>
-              </div>
+          {/* 3. TRAVEL & RIDE PREFERENCES */}
+          <Card className="border-slate-200 shadow-xs">
+            <CardHeader className="border-b border-slate-100 pb-3">
+              <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <Car className="w-4 h-4 text-emerald-600" />
+                <span>Travel Preferences</span>
+              </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-2.5 text-xs">
-              <div className="flex items-center justify-between p-3 rounded-lg border border-slate-200 bg-white">
-                <div className="flex items-center gap-2.5">
-                  <Bookmark className="w-4 h-4 text-blue-600 shrink-0" />
-                  <div>
-                    <span className="font-bold text-slate-900 block">Home</span>
-                    <span className="text-slate-500">Boring Road Chauraha, Patna</span>
-                  </div>
+            <CardContent className="p-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-700 block mb-1">
+                    Air Conditioning Preference
+                  </label>
+                  <select
+                    value={acPreference}
+                    onChange={(e) => setAcPreference(e.target.value)}
+                    className="w-full h-10 px-3 text-xs rounded-md border border-slate-300 bg-white text-slate-900 outline-hidden font-medium"
+                  >
+                    <option value="Cold AC Always On">Cold AC Always On</option>
+                    <option value="Moderate Temperature">Moderate Temperature (24°C)</option>
+                    <option value="Natural Air / Windows on Highways">Natural Air / Windows on Highways</option>
+                  </select>
                 </div>
-                <Badge variant="neutral" size="sm">Default Pickup</Badge>
-              </div>
 
-              <div className="flex items-center justify-between p-3 rounded-lg border border-slate-200 bg-white">
-                <div className="flex items-center gap-2.5">
-                  <Bookmark className="w-4 h-4 text-purple-600 shrink-0" />
-                  <div>
-                    <span className="font-bold text-slate-900 block">Office / HQ</span>
-                    <span className="text-slate-500">Maurya Lok Complex, Fraser Road, Patna</span>
-                  </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-700 block mb-1">
+                    Preferred Fleet Class
+                  </label>
+                  <select
+                    value={preferredVehicle}
+                    onChange={(e) => setPreferredVehicle(e.target.value)}
+                    className="w-full h-10 px-3 text-xs rounded-md border border-slate-300 bg-white text-slate-900 outline-hidden font-medium"
+                  >
+                    <option value="Innova Crysta / Premium Sedan">Toyota Innova Crysta / Luxury MPV</option>
+                    <option value="Sedan (Etios / Dzire)">Sedan (Toyota Etios / Dzire)</option>
+                    <option value="SUV (Ertiga / Carens)">SUV (Maruti Ertiga / Carens)</option>
+                  </select>
                 </div>
-                <Badge variant="neutral" size="sm">Corporate</Badge>
-              </div>
-
-              <div className="flex items-center justify-between p-3 rounded-lg border border-slate-200 bg-white">
-                <div className="flex items-center gap-2.5">
-                  <Bookmark className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <div>
-                    <span className="font-bold text-slate-900 block">Patna Airport Hub</span>
-                    <span className="text-slate-500">Jay Prakash Narayan Airport (PAT), Terminal 1</span>
-                  </div>
-                </div>
-                <Badge variant="neutral" size="sm">Airport Drop</Badge>
               </div>
             </CardContent>
           </Card>
+
+          {/* Save Action */}
+          <div className="flex items-center justify-end gap-3 pt-2">
+            <Link href="/customer">
+              <Button type="button" variant="outline" size="md">
+                Cancel
+              </Button>
+            </Link>
+            <Button
+              type="submit"
+              variant="primary"
+              size="md"
+              leftIcon={<Save className="w-4 h-4" />}
+              className="font-bold shadow-xs"
+            >
+              Save Profile Changes
+            </Button>
+          </div>
         </form>
       </main>
 
